@@ -1,0 +1,319 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hourglass_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://scripts/sand_audio.gd" id="2_audio"]
+[ext_resource type="Shader" path="res://shaders/sand_surface.gdshader" id="3_sand"]
+[ext_resource type="Shader" path="res://shaders/glass_vessel.gdshader" id="4_glass"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="5_hud"]
+[ext_resource type="Script" path="res://scripts/camera_passthrough.gd" id="6_cam"]
+[ext_resource type="Shader" path="res://shaders/camera_backdrop.gdshader" id="7_camsh"]
+[ext_resource type="Shader" path="res://shaders/scenic_backdrop.gdshader" id="8_scenic"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_grass.jpg" id="9_grass"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_mountain.jpg" id="10_mtn"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_beach.jpg" id="11_beach"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_rain.jpg" id="12_rain"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.055, 0.052, 0.058, 1)
+sky_horizon_color = Color(0.16, 0.145, 0.135, 1)
+sky_curve = 0.22
+ground_bottom_color = Color(0.055, 0.052, 0.058, 1)
+ground_horizon_color = Color(0.16, 0.145, 0.135, 1)
+ground_curve = 0.22
+sun_angle_max = 8.0
+energy_multiplier = 0.9
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 2
+sky = SubResource("Sky")
+ambient_light_source = 3
+ambient_light_energy = 0.48
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.08
+glow_enabled = true
+glow_intensity = 0.38
+glow_bloom = 0.05
+glow_hdr_threshold = 1.1
+
+[sub_resource type="ShaderMaterial" id="SandMat"]
+shader = ExtResource("3_sand")
+shader_parameter/color_amber = Color(0.85, 0.63, 0.34, 1)
+shader_parameter/color_quartz = Color(0.97, 0.87, 0.68, 1)
+shader_parameter/color_ochre = Color(0.62, 0.39, 0.18, 1)
+shader_parameter/scatter_tint = Color(1, 0.74, 0.38, 1)
+shader_parameter/sparkle_color = Color(1, 0.96, 0.85, 1)
+shader_parameter/grain_scale = 210.0
+shader_parameter/micro_grain_scale = 480.0
+shader_parameter/normal_strength = 0.58
+shader_parameter/sparkle_intensity = 1.65
+shader_parameter/sparkle_threshold = 0.962
+shader_parameter/glass_ao_strength = 0.48
+shader_parameter/roughness_base = 0.86
+shader_parameter/light_dir_world = Vector3(-0.45, 0.72, 0.53)
+shader_parameter/tilt_offset = Vector2(0, 0)
+
+[sub_resource type="ShaderMaterial" id="GlassInnerMat"]
+render_priority = 1
+shader = ExtResource("4_glass")
+shader_parameter/glass_tint = Color(0.95, 0.98, 1, 1)
+shader_parameter/edge_tint = Color(0.78, 0.87, 0.93, 1)
+shader_parameter/ior = 1.48
+shader_parameter/refraction_strength = 0.016
+shader_parameter/dispersion = 0.0025
+shader_parameter/bevel_opacity = 0.38
+shader_parameter/specular_boost = 0.75
+shader_parameter/tilt_offset = Vector2(0, 0)
+
+[sub_resource type="ShaderMaterial" id="GlassOuterMat"]
+render_priority = 2
+shader = ExtResource("4_glass")
+shader_parameter/glass_tint = Color(0.95, 0.98, 1, 1)
+shader_parameter/edge_tint = Color(0.78, 0.87, 0.93, 1)
+shader_parameter/ior = 1.52
+shader_parameter/refraction_strength = 0.032
+shader_parameter/dispersion = 0.0045
+shader_parameter/bevel_opacity = 0.68
+shader_parameter/specular_boost = 1.35
+shader_parameter/tilt_offset = Vector2(0, 0)
+
+[sub_resource type="ParticleProcessMaterial" id="CoreProcess"]
+emission_shape = 1
+emission_sphere_radius = 0.0075
+direction = Vector3(0, -1, 0)
+spread = 1.8
+initial_velocity_min = 0.14
+initial_velocity_max = 0.32
+gravity = Vector3(0, -4.6, 0)
+scale_min = 0.65
+scale_max = 1.15
+collision_mode = 1
+collision_friction = 0.55
+collision_bounce = 0.12
+
+[sub_resource type="StandardMaterial3D" id="CoreGrainMat"]
+albedo_color = Color(0.89, 0.68, 0.4, 1)
+roughness = 0.88
+
+[sub_resource type="SphereMesh" id="CoreGrainMesh"]
+material = SubResource("CoreGrainMat")
+radius = 0.0045
+height = 0.009
+radial_segments = 6
+rings = 3
+
+[sub_resource type="ParticleProcessMaterial" id="ScatterProcess"]
+emission_shape = 1
+emission_sphere_radius = 0.01
+direction = Vector3(0, -1, 0)
+spread = 5.5
+initial_velocity_min = 0.16
+initial_velocity_max = 0.36
+gravity = Vector3(0, -4.6, 0)
+scale_min = 0.45
+scale_max = 0.92
+collision_mode = 1
+collision_friction = 0.55
+collision_bounce = 0.22
+
+[sub_resource type="StandardMaterial3D" id="ScatterGrainMat"]
+albedo_color = Color(0.95, 0.82, 0.58, 1)
+roughness = 0.65
+metallic_specular = 0.7
+
+[sub_resource type="SphereMesh" id="ScatterGrainMesh"]
+material = SubResource("ScatterGrainMat")
+radius = 0.0036
+height = 0.0072
+radial_segments = 5
+rings = 3
+
+[sub_resource type="ParticleProcessMaterial" id="ShakeBurstProcess"]
+emission_shape = 3
+emission_box_extents = Vector3(0.22, 0.025, 0.05)
+direction = Vector3(0, 1, 0)
+spread = 36.0
+initial_velocity_min = 0.22
+initial_velocity_max = 0.68
+gravity = Vector3(0, -4.6, 0)
+scale_min = 0.5
+scale_max = 1.0
+collision_mode = 1
+collision_friction = 0.6
+collision_bounce = 0.18
+
+[sub_resource type="ShaderMaterial" id="CamBackdropMat"]
+shader = ExtResource("7_camsh")
+shader_parameter/is_ycbcr = false
+shader_parameter/mirror_x = false
+shader_parameter/uv_scale = Vector2(1, 1)
+shader_parameter/glass_blur_amount = 0.0014
+shader_parameter/glass_brightness = 0.88
+shader_parameter/outside_brightness = 0.98
+shader_parameter/vessel_half_height = 0.89
+shader_parameter/vessel_bulb_radius = 0.505
+shader_parameter/vessel_neck_radius = 0.092
+shader_parameter/proj_to_glass = 0.79853
+
+[sub_resource type="QuadMesh" id="CamBackdropMesh"]
+size = Vector2(1.5, 2.8)
+
+[sub_resource type="ShaderMaterial" id="ScenicBackdropMat"]
+shader = ExtResource("8_scenic")
+shader_parameter/bg_mode = 1
+shader_parameter/tex_grass = ExtResource("9_grass")
+shader_parameter/tex_mountain = ExtResource("10_mtn")
+shader_parameter/tex_beach = ExtResource("11_beach")
+shader_parameter/tex_rain = ExtResource("12_rain")
+shader_parameter/glass_blur_amount = 0.0024
+shader_parameter/glass_brightness = 0.88
+shader_parameter/outside_brightness = 0.98
+shader_parameter/vessel_half_height = 0.89
+shader_parameter/vessel_bulb_radius = 0.505
+shader_parameter/vessel_neck_radius = 0.092
+shader_parameter/proj_to_glass = 0.7956
+
+[sub_resource type="QuadMesh" id="ScenicBackdropMesh"]
+size = Vector2(2.4, 4.6)
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.758, 0.432, -0.489, 0, 0.749, 0.662, 0.652, -0.502, 0.568, -2, 3, 2.5)
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 1.75
+light_specular = 1.2
+
+[node name="RimLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.82, -0.25, 0.515, 0, 0.899, 0.438, -0.572, 0.359, -0.737, 2, 1.5, -2.5)
+light_color = Color(0.82, 0.9, 1, 1)
+light_energy = 1.9
+light_specular = 1.5
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.15, 0.477, 0, 0.954, 0.3, -0.5, -0.26, 0.826, 2.5, -1, 2)
+light_color = Color(1, 0.92, 0.84, 1)
+light_energy = 0.45
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.18)
+keep_aspect = 0
+fov = 26.0
+near = 0.05
+far = 20.0
+current = true
+
+[node name="CameraBackdrop" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.55)
+visible = false
+cast_shadow = 0
+material_override = SubResource("CamBackdropMat")
+mesh = SubResource("CamBackdropMesh")
+script = ExtResource("6_cam")
+
+[node name="ScenicBackdrop" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.56)
+visible = false
+cast_shadow = 0
+material_override = SubResource("ScenicBackdropMat")
+mesh = SubResource("ScenicBackdropMesh")
+
+[node name="Hourglass" type="Node3D" parent="."]
+script = ExtResource("1_ctrl")
+
+[node name="TopSand" type="MeshInstance3D" parent="Hourglass"]
+material_override = SubResource("SandMat")
+
+[node name="BottomSand" type="MeshInstance3D" parent="Hourglass"]
+material_override = SubResource("SandMat")
+
+[node name="SandStreamCore" type="GPUParticles3D" parent="Hourglass"]
+cast_shadow = 0
+emitting = false
+amount = 900
+lifetime = 0.62
+local_coords = true
+collision_base_size = 0.008
+visibility_aabb = AABB(-0.55, -1.25, -0.25, 1.1, 2.5, 0.5)
+process_material = SubResource("CoreProcess")
+draw_pass_1 = SubResource("CoreGrainMesh")
+
+[node name="SandStreamScatter" type="GPUParticles3D" parent="Hourglass"]
+cast_shadow = 0
+emitting = false
+amount = 320
+lifetime = 0.82
+local_coords = true
+collision_base_size = 0.008
+visibility_aabb = AABB(-0.55, -1.25, -0.25, 1.1, 2.5, 0.5)
+process_material = SubResource("ScatterProcess")
+draw_pass_1 = SubResource("ScatterGrainMesh")
+
+[node name="SandShakeBurst" type="GPUParticles3D" parent="Hourglass"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.55, 0)
+cast_shadow = 0
+emitting = false
+amount = 260
+lifetime = 0.65
+local_coords = true
+collision_base_size = 0.008
+visibility_aabb = AABB(-0.55, -1.1, -0.25, 1.1, 2.2, 0.5)
+process_material = SubResource("ShakeBurstProcess")
+draw_pass_1 = SubResource("ScatterGrainMesh")
+
+[node name="MoundCollider" type="GPUParticlesCollisionBox3D" parent="Hourglass"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.95, 0)
+size = Vector3(0.45, 0.09, 0.35)
+
+[node name="GlassColliders" type="Node3D" parent="Hourglass"]
+
+[node name="WallLeft" type="GPUParticlesCollisionBox3D" parent="Hourglass/GlassColliders"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.58, 0, 0)
+size = Vector3(0.22, 2.1, 0.6)
+
+[node name="WallRight" type="GPUParticlesCollisionBox3D" parent="Hourglass/GlassColliders"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.58, 0, 0)
+size = Vector3(0.22, 2.1, 0.6)
+
+[node name="WallFront" type="GPUParticlesCollisionBox3D" parent="Hourglass/GlassColliders"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.25)
+size = Vector3(1.2, 2.1, 0.22)
+
+[node name="WallBack" type="GPUParticlesCollisionBox3D" parent="Hourglass/GlassColliders"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.25)
+size = Vector3(1.2, 2.1, 0.22)
+
+[node name="ShoulderTopRight" type="GPUParticlesCollisionBox3D" parent="Hourglass/GlassColliders"]
+transform = Transform3D(0.7582, 0.652, 0, -0.652, 0.7582, 0, 0, 0, 1, 0.346, 0.1718, 0)
+size = Vector3(0.24, 0.66, 0.6)
+
+[node name="ShoulderTopLeft" type="GPUParticlesCollisionBox3D" parent="Hourglass/GlassColliders"]
+transform = Transform3D(-0.7582, 0.652, 0, -0.652, -0.7582, 0, 0, 0, 1, -0.346, 0.1718, 0)
+size = Vector3(0.24, 0.66, 0.6)
+
+[node name="ShoulderBotRight" type="GPUParticlesCollisionBox3D" parent="Hourglass/GlassColliders"]
+transform = Transform3D(0.7582, -0.652, 0, 0.652, 0.7582, 0, 0, 0, 1, 0.346, -0.1718, 0)
+size = Vector3(0.24, 0.66, 0.6)
+
+[node name="ShoulderBotLeft" type="GPUParticlesCollisionBox3D" parent="Hourglass/GlassColliders"]
+transform = Transform3D(-0.7582, -0.652, 0, 0.652, -0.7582, 0, 0, 0, 1, -0.346, -0.1718, 0)
+size = Vector3(0.24, 0.66, 0.6)
+
+[node name="GlassInner" type="MeshInstance3D" parent="Hourglass"]
+cast_shadow = 0
+material_override = SubResource("GlassInnerMat")
+
+[node name="GlassOuter" type="MeshInstance3D" parent="Hourglass"]
+cast_shadow = 0
+material_override = SubResource("GlassOuterMat")
+
+[node name="SandAudio" type="AudioStreamPlayer" parent="Hourglass"]
+script = ExtResource("2_audio")
+
+[node name="HUD" parent="." instance=ExtResource("5_hud")]

@@ -1,0 +1,312 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hud_controller.gd" id="1_hud"]
+[ext_resource type="Shader" path="res://shaders/glassmorphism.gdshader" id="2_glass"]
+[ext_resource type="Script" path="res://scripts/lock_icon_button.gd" id="3_lock"]
+
+[sub_resource type="StyleBoxEmpty" id="EmptyBox"]
+
+[sub_resource type="ShaderMaterial" id="TopGlassMat"]
+shader = ExtResource("2_glass")
+shader_parameter/blur_radius = 6.5
+shader_parameter/tint_color = Color(0.08, 0.09, 0.12, 0.52)
+shader_parameter/border_color = Color(1, 1, 1, 0.34)
+shader_parameter/highlight_color = Color(1, 1, 1, 0.16)
+shader_parameter/corner_radius_px = 40.0
+shader_parameter/border_width_px = 2.0
+shader_parameter/rect_size_px = Vector2(760, 220)
+
+[sub_resource type="ShaderMaterial" id="LockGlassMat"]
+shader = ExtResource("2_glass")
+shader_parameter/blur_radius = 6.0
+shader_parameter/tint_color = Color(0.08, 0.09, 0.12, 0.54)
+shader_parameter/border_color = Color(1, 1, 1, 0.34)
+shader_parameter/highlight_color = Color(1, 1, 1, 0.16)
+shader_parameter/corner_radius_px = 44.0
+shader_parameter/border_width_px = 2.0
+shader_parameter/rect_size_px = Vector2(88, 88)
+
+[sub_resource type="ShaderMaterial" id="BottomGlassMat"]
+shader = ExtResource("2_glass")
+shader_parameter/blur_radius = 7.0
+shader_parameter/tint_color = Color(0.07, 0.08, 0.11, 0.56)
+shader_parameter/border_color = Color(1, 1, 1, 0.32)
+shader_parameter/highlight_color = Color(1, 1, 1, 0.14)
+shader_parameter/corner_radius_px = 44.0
+shader_parameter/border_width_px = 2.0
+shader_parameter/rect_size_px = Vector2(960, 480)
+
+[sub_resource type="StyleBoxFlat" id="ActionBtnNormal"]
+bg_color = Color(1, 1, 1, 0.14)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.3)
+corner_radius_top_left = 36
+corner_radius_top_right = 36
+corner_radius_bottom_right = 36
+corner_radius_bottom_left = 36
+
+[sub_resource type="StyleBoxFlat" id="ActionBtnPressed"]
+bg_color = Color(1, 1, 1, 0.28)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 0.55)
+corner_radius_top_left = 36
+corner_radius_top_right = 36
+corner_radius_bottom_right = 36
+corner_radius_bottom_left = 36
+
+[node name="HUD" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopCard" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -380.0
+offset_top = 110.0
+offset_right = 380.0
+offset_bottom = 330.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("EmptyBox")
+
+[node name="Backdrop" type="ColorRect" parent="Root/TopCard"]
+material = SubResource("TopGlassMat")
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/TopCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="Root/TopCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TimeLabel" type="Label" parent="Root/TopCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.95, 0.98)
+theme_override_font_sizes/font_size = 116
+text = "01:00"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="Root/TopCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.68)
+theme_override_font_sizes/font_size = 26
+text = "Drag / ← → to tilt  •  Space: flip  •  Tap: hide"
+horizontal_alignment = 1
+
+[node name="LockCard" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -44.0
+offset_top = 348.0
+offset_right = 44.0
+offset_bottom = 436.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("EmptyBox")
+
+[node name="Backdrop" type="ColorRect" parent="Root/LockCard"]
+material = SubResource("LockGlassMat")
+layout_mode = 2
+mouse_filter = 2
+
+[node name="LockButton" type="Button" parent="Root/LockCard"]
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("EmptyBox")
+theme_override_styles/hover = SubResource("EmptyBox")
+theme_override_styles/pressed = SubResource("EmptyBox")
+script = ExtResource("3_lock")
+
+[node name="BottomCard" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -480.0
+offset_top = -540.0
+offset_right = 480.0
+offset_bottom = -84.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("EmptyBox")
+
+[node name="Backdrop" type="ColorRect" parent="Root/BottomCard"]
+material = SubResource("BottomGlassMat")
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="Root/BottomCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="Root/BottomCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="DurationLabel" type="Label" parent="Root/BottomCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.65)
+theme_override_font_sizes/font_size = 26
+text = "DURATION"
+
+[node name="PresetRow" type="HBoxContainer" parent="Root/BottomCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="CustomRow" type="HBoxContainer" parent="Root/BottomCard/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="MinusBtn" type="Button" parent="Root/BottomCard/Margin/VBox/CustomRow"]
+custom_minimum_size = Vector2(110, 68)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "-30s"
+
+[node name="CustomValue" type="Label" parent="Root/BottomCard/Margin/VBox/CustomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 0.96)
+theme_override_font_sizes/font_size = 42
+text = "02:00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PlusBtn" type="Button" parent="Root/BottomCard/Margin/VBox/CustomRow"]
+custom_minimum_size = Vector2(110, 68)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "+30s"
+
+[node name="ApplyCustomBtn" type="Button" parent="Root/BottomCard/Margin/VBox/CustomRow"]
+custom_minimum_size = Vector2(150, 68)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 30
+theme_override_styles/normal = SubResource("ActionBtnPressed")
+theme_override_styles/hover = SubResource("ActionBtnPressed")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "Set"
+
+[node name="ThemeHeader" type="HBoxContainer" parent="Root/BottomCard/Margin/VBox"]
+layout_mode = 2
+
+[node name="ThemeTitle" type="Label" parent="Root/BottomCard/Margin/VBox/ThemeHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 0.65)
+theme_override_font_sizes/font_size = 26
+text = "SAND & GLASS"
+
+[node name="ThemeName" type="Label" parent="Root/BottomCard/Margin/VBox/ThemeHeader"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.9)
+theme_override_font_sizes/font_size = 26
+text = "Classic Desert Gold"
+horizontal_alignment = 2
+
+[node name="ThemeRow" type="HBoxContainer" parent="Root/BottomCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BgRow" type="HBoxContainer" parent="Root/BottomCard/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ActionRow" type="HBoxContainer" parent="Root/BottomCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BgButton" type="Button" parent="Root/BottomCard/Margin/VBox/ActionRow"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "BG"
+
+[node name="FlipButton" type="Button" parent="Root/BottomCard/Margin/VBox/ActionRow"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "Flip"
+
+[node name="ResetButton" type="Button" parent="Root/BottomCard/Margin/VBox/ActionRow"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "Reset"
+
+[node name="CameraButton" type="Button" parent="Root/BottomCard/Margin/VBox/ActionRow"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "Camera"
+
+[node name="LensButton" type="Button" parent="Root/BottomCard/Margin/VBox/ActionRow"]
+visible = false
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "Lens"
