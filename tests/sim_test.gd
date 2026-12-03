@@ -112,11 +112,9 @@ func _initialize() -> void:
 	cam_bg.call("set_enabled", false)
 	_check(not cam_bg.call("is_enabled"), "camera passthrough toggles cleanly")
 
-	# IAP regional pricing & Pro paywall gating
+	# IAP StoreKit 2 price handling & Pro paywall gating
 	var iap: Node = main.get_node("IAPManager")
-	var iap_script := preload("res://scripts/iap_manager.gd")
-	_check(iap_script.fallback_price_for_locale("en_PH") == "₱79", "Philippines price is ₱79")
-	_check(iap_script.fallback_price_for_locale("en_US") == "$2.47", "US/other region price is $2.47")
+	_check(str(iap.call("display_price")) == "", "no hardcoded currency before StoreKit responds")
 	_check(not iap.call("is_pro_unlocked"), "starts on free tier by default")
 	hud.call("set_hud_visible", true)
 	_check(not hud.call("_require_pro") and hud.call("is_paywall_visible"), "tapping Pro feature opens Paywall when free")

@@ -414,7 +414,7 @@ theme_override_font_sizes/font_size = 38
 theme_override_styles/normal = SubResource("ProBuyBtnNormal")
 theme_override_styles/hover = SubResource("ProBuyBtnNormal")
 theme_override_styles/pressed = SubResource("ProBuyBtnNormal")
-text = "Unlock Pro — ₱79"
+text = "Unlock Pro"
 
 [node name="SecondaryRow" type="HBoxContainer" parent="PaywallOverlay/PaywallCard/Margin/VBox"]
 layout_mode = 2

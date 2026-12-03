@@ -485,7 +485,8 @@ func _refresh_ui() -> void:
 	_style_pill(bg_button, bg_row.visible or bg_mode > 0)
 
 	if _iap:
-		buy_button.text = "Unlock Pro — %s" % str(_iap.call("display_price"))
+		var price_txt: String = str(_iap.call("display_price"))
+		buy_button.text = ("Unlock Pro — %s" % price_txt) if not price_txt.is_empty() else "Unlock Pro"
 
 
 # --- Styling Helpers ---------------------------------------------------------

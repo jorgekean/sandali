@@ -42,7 +42,9 @@ var _busy := false
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		persistence_enabled = false
-	_localized_price = fallback_price_for_locale(OS.get_locale())
+	# Leave price empty until StoreKit / Google Play returns the user's exact storefront price
+	# so we never flash a mismatched currency (e.g. USD for a Philippines Apple ID).
+	_localized_price = ""
 	if persistence_enabled:
 		var data := StateStore.load_state(state_path)
 		_is_pro = bool(data.get("pro_unlocked", false))
@@ -144,6 +146,10 @@ func set_pro_unlocked_for_test(unlocked: bool) -> void:
 func _init_native_store() -> void:
 	if Engine.has_singleton("GodotStoreKit"):
 		_storekit2 = Engine.get_singleton("GodotStoreKit")
+	elif ClassDB.class_exists("GodotStoreKit") and ClassDB.can_instantiate("GodotStoreKit"):
+		_storekit2 = ClassDB.instantiate("GodotStoreKit")
+
+	if _storekit2 != null:
 		_storekit2.connect("get_products_complete", _on_sk2_products)
 		_storekit2.connect("purchased_transactions", _on_sk2_purchased_transactions)
 		_storekit2.connect("revoked_transactions", _on_sk2_revoked_transactions)
