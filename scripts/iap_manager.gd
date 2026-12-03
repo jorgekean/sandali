@@ -13,7 +13,7 @@
 ##
 ## Pricing:
 ##   - Philippines (PH): ₱79
-##   - Other countries/regions: $2.47 USD (overridden by StoreKit / Google Play localized price at runtime)
+##   - Other countries/regions: $2.47 USD (overridden by StoreKit 2 / Google Play localized price at runtime)
 extends Node
 
 signal entitlement_changed(is_pro: bool)
@@ -23,12 +23,18 @@ signal purchase_status(message: String, is_error: bool)
 const StateStore := preload("res://scripts/state_store.gd")
 const PRODUCT_ID := "com.jorgekean.sandali.pro"
 
+# GodotStoreKit (StoreKit 2) status codes
+const SK_OK := 0
+const SK_PENDING := 2
+const SK_CANCELLED := 3
+
 var state_path: String = StateStore.DEFAULT_PATH
 var persistence_enabled: bool = true
 
 var _is_pro := false
 var _localized_price := ""
-var _ios_store: Object = null
+var _storekit2: Object = null
+var _ios_store_legacy: Object = null
 var _android_billing: Object = null
 var _busy := false
 
@@ -40,12 +46,13 @@ func _ready() -> void:
 	if persistence_enabled:
 		var data := StateStore.load_state(state_path)
 		_is_pro = bool(data.get("pro_unlocked", false))
-	_init_native_store()
+	if DisplayServer.get_name() != "headless":
+		_init_native_store()
 
 
 func _process(_delta: float) -> void:
-	if _ios_store != null:
-		_poll_ios_store()
+	if _ios_store_legacy != null:
+		_poll_legacy_ios_store()
 
 
 # --- Public API --------------------------------------------------------------
@@ -72,10 +79,15 @@ static func fallback_price_for_locale(locale: String) -> String:
 func purchase_pro() -> void:
 	if _is_pro or _busy:
 		return
-	if _ios_store != null:
+	if _storekit2 != null:
 		_busy = true
 		purchase_status.emit("Connecting to App Store...", false)
-		var res: int = _ios_store.purchase({"product_id": PRODUCT_ID})
+		_storekit2.call("purchase", PRODUCT_ID, [])
+		return
+	if _ios_store_legacy != null:
+		_busy = true
+		purchase_status.emit("Connecting to App Store...", false)
+		var res: int = _ios_store_legacy.purchase({"product_id": PRODUCT_ID})
 		if res != OK:
 			_busy = false
 			purchase_status.emit("Could not start purchase.", true)
@@ -86,7 +98,7 @@ func purchase_pro() -> void:
 		_android_billing.purchase(PRODUCT_ID)
 		return
 
-	# Debug / local preview fallback when no native StoreKit/Play plugin is bundled yet.
+	# Debug / local preview fallback when no store backend is active.
 	if OS.is_debug_build():
 		_grant_pro("Unlocked Sandali Pro (Debug Sandbox)")
 	else:
@@ -96,10 +108,15 @@ func purchase_pro() -> void:
 func restore_purchases() -> void:
 	if _busy:
 		return
-	if _ios_store != null:
+	if _storekit2 != null:
 		_busy = true
 		purchase_status.emit("Restoring purchases...", false)
-		_ios_store.restore_purchases()
+		_storekit2.call("restorePurchases")
+		return
+	if _ios_store_legacy != null:
+		_busy = true
+		purchase_status.emit("Restoring purchases...", false)
+		_ios_store_legacy.restore_purchases()
 		return
 	if _android_billing != null:
 		_busy = true
@@ -107,7 +124,6 @@ func restore_purchases() -> void:
 		_android_billing.queryPurchases("inapp")
 		return
 
-	# Local check fallback.
 	if persistence_enabled:
 		var data := StateStore.load_state(state_path)
 		if bool(data.get("pro_unlocked", false)):
@@ -123,13 +139,22 @@ func set_pro_unlocked_for_test(unlocked: bool) -> void:
 	entitlement_changed.emit(_is_pro)
 
 
-# --- Native StoreKit (iOS) & Google Play Billing (Android) -------------------
+# --- Native StoreKit 2 (GodotStoreKit) & Fallbacks ---------------------------
 
 func _init_native_store() -> void:
-	if Engine.has_singleton("InAppStore"):
-		_ios_store = Engine.get_singleton("InAppStore")
-		_ios_store.set_auto_finish_transaction(true)
-		_ios_store.request_product_info({"product_ids": [PRODUCT_ID]})
+	if Engine.has_singleton("GodotStoreKit"):
+		_storekit2 = Engine.get_singleton("GodotStoreKit")
+		_storekit2.connect("get_products_complete", _on_sk2_products)
+		_storekit2.connect("purchased_transactions", _on_sk2_purchased_transactions)
+		_storekit2.connect("revoked_transactions", _on_sk2_revoked_transactions)
+		_storekit2.connect("purchase_complete", _on_sk2_purchase_complete)
+		_storekit2.connect("restore_purchases_complete", _on_sk2_restore_complete)
+		_storekit2.call("initialize", [PRODUCT_ID])
+		_storekit2.call("getProducts", [PRODUCT_ID])
+	elif Engine.has_singleton("InAppStore"):
+		_ios_store_legacy = Engine.get_singleton("InAppStore")
+		_ios_store_legacy.set_auto_finish_transaction(true)
+		_ios_store_legacy.request_product_info({"product_ids": [PRODUCT_ID]})
 	elif Engine.has_singleton("GodotGooglePlayBilling"):
 		_android_billing = Engine.get_singleton("GodotGooglePlayBilling")
 		if _android_billing.has_signal("connected"):
@@ -143,9 +168,58 @@ func _init_native_store() -> void:
 		_android_billing.startConnection()
 
 
-func _poll_ios_store() -> void:
-	while _ios_store.get_pending_event_count() > 0:
-		var ev: Dictionary = _ios_store.pop_pending_event()
+func _on_sk2_products(status: int, all_products: Array) -> void:
+	if status != SK_OK:
+		return
+	for p in all_products:
+		if p is Dictionary and str(p.get("id", "")) == PRODUCT_ID:
+			var dp: String = str(p.get("displayPrice", ""))
+			if not dp.is_empty():
+				_localized_price = dp
+				price_updated.emit(_localized_price)
+
+
+func _on_sk2_purchased_transactions(transactions: Array) -> void:
+	for t in transactions:
+		if t is Dictionary and str(t.get("productId", "")) == PRODUCT_ID:
+			_grant_pro("Thank you! Sandali Pro unlocked.")
+			return
+
+
+func _on_sk2_revoked_transactions(transactions: Array) -> void:
+	for t in transactions:
+		if t is Dictionary and str(t.get("productId", "")) == PRODUCT_ID:
+			_is_pro = false
+			if persistence_enabled:
+				StateStore.save_state({"pro_unlocked": false}, state_path)
+			entitlement_changed.emit(false)
+			return
+
+
+func _on_sk2_purchase_complete(status: int) -> void:
+	_busy = false
+	match status:
+		SK_OK:
+			_grant_pro("Thank you! Sandali Pro unlocked.")
+		SK_PENDING:
+			purchase_status.emit("Purchase pending approval.", false)
+		SK_CANCELLED:
+			purchase_status.emit("Purchase cancelled.", false)
+		_:
+			purchase_status.emit("Purchase could not be completed.", true)
+
+
+func _on_sk2_restore_complete(status: int) -> void:
+	_busy = false
+	if status == SK_OK and not _is_pro:
+		purchase_status.emit("No previous purchases found.", false)
+	elif status != SK_OK:
+		purchase_status.emit("Could not restore purchases.", true)
+
+
+func _poll_legacy_ios_store() -> void:
+	while _ios_store_legacy.get_pending_event_count() > 0:
+		var ev: Dictionary = _ios_store_legacy.pop_pending_event()
 		var ev_type: String = str(ev.get("type", ""))
 		var ev_result: String = str(ev.get("result", ""))
 		match ev_type:

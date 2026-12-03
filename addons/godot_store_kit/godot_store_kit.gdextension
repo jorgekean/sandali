@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "swift_entry_point"
+compatibility_minimum = "4.4"
+
+[libraries]
+
+ios = "bin/ios/GodotStoreKit.framework"
+macos.arm64 = "bin/macos_arm64/GodotStoreKit.framework"
+macos.x86_64 = "bin/macos_x86_64/GodotStoreKit.framework"
