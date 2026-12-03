@@ -163,9 +163,11 @@ func restore_saved_state() -> bool:
 	if data.is_empty():
 		return false
 	_restoring_state = true
+	var is_pro := bool(data.get("pro_unlocked", false))
 	duration_seconds = clampf(float(data.get("duration_seconds", duration_seconds)), 5.0, 3600.0)
-	apply_theme(int(data.get("active_theme_index", active_theme_index)))
-	set_background_mode(int(data.get("active_bg_mode", active_bg_mode)))
+	# Non-duration customizations require Sandali Pro; free users keep default theme & dark backdrop.
+	apply_theme(int(data.get("active_theme_index", 0)) if is_pro else 0)
+	set_background_mode(int(data.get("active_bg_mode", 0)) if is_pro else 0)
 	top_is_draining = bool(data.get("top_is_draining", true))
 	var saved_sand: float = clampf(float(data.get("sand_in_top", 1.0)), 0.0, 1.0)
 	var active_rem := saved_sand if top_is_draining else (1.0 - saved_sand)
@@ -178,7 +180,7 @@ func restore_saved_state() -> bool:
 	_desktop_angle = _desktop_rest_angle
 	_gravity_angle = _desktop_rest_angle
 	_gravity_dir = Vector2(sin(_gravity_angle), -cos(_gravity_angle))
-	set_motion_locked(bool(data.get("motion_locked", false)))
+	set_motion_locked(bool(data.get("motion_locked", false)) if is_pro else false)
 	_dimple_amount = 0.0
 	_tumble_progress = 1.0
 	_tumble_landed = true

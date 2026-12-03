@@ -1,0 +1,36 @@
+{
+  "identifier" : "E4C9A1B2-5D3F-4A8E-9C21-7F6B8D4E2A10",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "2.47",
+      "familyShareable" : true,
+      "internalID" : "SANDALI001",
+      "localizations" : [
+        {
+          "description" : "Unlock all 4 Sand & Glass themes, live see-through camera passthrough, 4 photorealistic scenic backgrounds, and Motion Lock.",
+          "displayName" : "Sandali Pro",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "Unlock all 4 Sand & Glass themes, live see-through camera passthrough, 4 photorealistic scenic backgrounds, and Motion Lock.",
+          "displayName" : "Sandali Pro",
+          "locale" : "en_PH"
+        }
+      ],
+      "productID" : "com.jorgekean.sandali.pro",
+      "referenceName" : "Sandali Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_PH",
+    "_storefront" : "PHL"
+  },
+  "subscriptionGroups" : [],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

@@ -32,11 +32,11 @@ func _ready() -> void:
 		CameraServer.camera_feed_added.connect(_on_feed_added)
 	if not CameraServer.camera_feed_removed.is_connected(_on_feed_removed):
 		CameraServer.camera_feed_removed.connect(_on_feed_removed)
-	# Restore camera passthrough preference only if the user previously turned it on.
+	# Restore camera passthrough preference only if Pro is unlocked and the user previously turned it on.
 	if DisplayServer.get_name() != "headless":
 		var data := StateStore.load_state()
 		_saved_lens_index = int(data.get("camera_lens_index", -1))
-		if bool(data.get("camera_enabled", false)):
+		if bool(data.get("pro_unlocked", false)) and bool(data.get("camera_enabled", false)):
 			call_deferred("set_enabled", true)
 
 

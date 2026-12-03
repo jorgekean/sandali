@@ -112,10 +112,24 @@ func _initialize() -> void:
 	cam_bg.call("set_enabled", false)
 	_check(not cam_bg.call("is_enabled"), "camera passthrough toggles cleanly")
 
+	# IAP regional pricing & Pro paywall gating
+	var iap: Node = main.get_node("IAPManager")
+	var iap_script := preload("res://scripts/iap_manager.gd")
+	_check(iap_script.fallback_price_for_locale("en_PH") == "₱79", "Philippines price is ₱79")
+	_check(iap_script.fallback_price_for_locale("en_US") == "$2.47", "US/other region price is $2.47")
+	_check(not iap.call("is_pro_unlocked"), "starts on free tier by default")
+	hud.call("set_hud_visible", true)
+	_check(not hud.call("_require_pro") and hud.call("is_paywall_visible"), "tapping Pro feature opens Paywall when free")
+	iap.call("set_pro_unlocked_for_test", true)
+	_check(iap.call("is_pro_unlocked") and not hud.call("is_paywall_visible"), "unlocking Pro dismisses Paywall & grants access")
+
 	# State persistence: save duration, theme, background, lock & sand progress, then restore cleanly
 	var tmp_state := "/tmp/sandali_test_state.cfg"
 	hg.state_path = tmp_state
 	hg.persistence_enabled = true
+	iap.state_path = tmp_state
+	iap.persistence_enabled = true
+	iap.call("set_pro_unlocked_for_test", true)
 	hg.set_duration(300.0)
 	hg.apply_theme(2)
 	hg.set_background_mode(3)
@@ -136,6 +150,7 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(tmp_state)
 
 	# HUD toggle + 4s auto-hide
+	hud.call("set_hud_visible", true)
 	hud.call("set_hud_visible", true)
 	_check(hud.call("is_hud_visible"), "HUD opens on toggle")
 	for _i in 5 * 60:

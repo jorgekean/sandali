@@ -27,6 +27,7 @@ const TAP_MAX_TIME_SEC := 0.38
 
 @export var hourglass_path: NodePath = ^"../Hourglass"
 @export var camera_backdrop_path: NodePath = ^"../CameraBackdrop"
+@export var iap_manager_path: NodePath = ^"../IAPManager"
 
 @onready var root_control: Control = $Root
 @onready var top_card: PanelContainer = $Root/TopCard
@@ -51,9 +52,19 @@ const TAP_MAX_TIME_SEC := 0.38
 @onready var camera_button: Button = $Root/BottomCard/Margin/VBox/ActionRow/CameraButton
 @onready var lens_button: Button = $Root/BottomCard/Margin/VBox/ActionRow/LensButton
 
+@onready var paywall_overlay: ColorRect = $PaywallOverlay
+@onready var paywall_card: PanelContainer = $PaywallOverlay/PaywallCard
+@onready var paywall_backdrop: ColorRect = $PaywallOverlay/PaywallCard/Backdrop
+@onready var paywall_status: Label = $PaywallOverlay/PaywallCard/Margin/VBox/StatusLabel
+@onready var buy_button: Button = $PaywallOverlay/PaywallCard/Margin/VBox/BuyButton
+@onready var restore_button: Button = $PaywallOverlay/PaywallCard/Margin/VBox/SecondaryRow/RestoreButton
+@onready var close_paywall_button: Button = $PaywallOverlay/PaywallCard/Margin/VBox/SecondaryRow/CloseButton
+
 var _hg: Node3D
 var _cam_backdrop: MeshInstance3D
+var _iap: Node
 var _hud_visible := false
+var _paywall_visible := false
 var _inactivity := 0.0
 var _anim_tween: Tween
 var _top_rest_y := 0.0
@@ -75,6 +86,7 @@ var _tracking_tap := false
 func _ready() -> void:
 	_hg = get_node_or_null(hourglass_path) as Node3D
 	_cam_backdrop = get_node_or_null(camera_backdrop_path) as MeshInstance3D
+	_iap = get_node_or_null(iap_manager_path)
 	_build_presets()
 	_build_themes()
 	_build_backgrounds()
@@ -83,18 +95,24 @@ func _ready() -> void:
 	# Hide completely on launch (100% pure glass & sand).
 	root_control.visible = false
 	root_control.modulate.a = 0.0
+	paywall_overlay.visible = false
 	custom_row.visible = false
 	bg_row.visible = false
 
 	top_card.resized.connect(_sync_backdrop_sizes)
 	lock_card.resized.connect(_sync_backdrop_sizes)
 	bottom_card.resized.connect(_sync_backdrop_sizes)
+	paywall_card.resized.connect(_sync_backdrop_sizes)
 	call_deferred("_capture_rest_positions")
 
 	if _hg:
 		_hg.connect("state_changed", _refresh_ui)
 	if _cam_backdrop:
 		_cam_backdrop.connect("passthrough_changed", func(_e: bool, _s: String) -> void: _refresh_ui())
+	if _iap:
+		_iap.connect("entitlement_changed", _on_entitlement_changed)
+		_iap.connect("price_updated", func(_p: String) -> void: _refresh_ui())
+		_iap.connect("purchase_status", _on_purchase_status)
 	_refresh_ui()
 
 
@@ -106,7 +124,7 @@ func _capture_rest_positions() -> void:
 
 
 func _sync_backdrop_sizes() -> void:
-	for pair in [[top_card, top_backdrop], [lock_card, lock_backdrop], [bottom_card, bottom_backdrop]]:
+	for pair in [[top_card, top_backdrop], [lock_card, lock_backdrop], [bottom_card, bottom_backdrop], [paywall_card, paywall_backdrop]]:
 		var card: Control = pair[0]
 		var rect: ColorRect = pair[1]
 		var mat := rect.material as ShaderMaterial
@@ -127,18 +145,24 @@ func _process(delta: float) -> void:
 			subtitle_label.text = "Tilt or shake phone  •  Invert to flip" if sensor \
 					else "Drag / ← →: tilt  •  S / wiggle: shake  •  C: camera"
 
+	if _paywall_visible:
+		_inactivity = 0.0
+		return
 	_inactivity += delta
 	if _inactivity >= AUTO_HIDE_SECONDS:
 		set_hud_visible(false)
 
 
 func _input(event: InputEvent) -> void:
+	if _paywall_visible:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_H:
 			set_hud_visible(not _hud_visible)
 			return
 		elif event.keycode == KEY_C and _cam_backdrop:
-			_cam_backdrop.call("toggle")
+			if _require_pro():
+				_cam_backdrop.call("toggle")
 			return
 
 	# Detect a clean tap / click (distinguishing it from a tilt drag).
@@ -209,6 +233,49 @@ func is_hud_visible() -> bool:
 	return _hud_visible
 
 
+func is_paywall_visible() -> bool:
+	return _paywall_visible
+
+
+func _is_pro() -> bool:
+	return _iap == null or bool(_iap.call("is_pro_unlocked"))
+
+
+## Returns true if Sandali Pro is unlocked; otherwise presents the glassmorphic Paywall.
+func _require_pro() -> bool:
+	if _is_pro():
+		return true
+	show_paywall()
+	return false
+
+
+func show_paywall() -> void:
+	_paywall_visible = true
+	_inactivity = 0.0
+	paywall_overlay.visible = true
+	paywall_status.text = "Free version includes default Dark theme & all timer durations."
+	_refresh_ui()
+	call_deferred("_sync_backdrop_sizes")
+
+
+func hide_paywall() -> void:
+	_paywall_visible = false
+	_inactivity = 0.0
+	paywall_overlay.visible = false
+
+
+func _on_entitlement_changed(unlocked: bool) -> void:
+	if unlocked and _paywall_visible:
+		hide_paywall()
+	_refresh_ui()
+
+
+func _on_purchase_status(msg: String, is_err: bool) -> void:
+	paywall_status.text = msg
+	paywall_status.add_theme_color_override("font_color",
+			Color(1.0, 0.65, 0.62, 0.95) if is_err else Color(0.75, 0.95, 0.92, 0.92))
+
+
 # --- Dynamic Controls Setup --------------------------------------------------
 
 func _build_presets() -> void:
@@ -256,6 +323,8 @@ func _build_themes() -> void:
 		var idx := i
 		btn.pressed.connect(func() -> void:
 			_inactivity = 0.0
+			if idx > 0 and not _require_pro():
+				return
 			if _hg:
 				_hg.call("apply_theme", idx)
 			_refresh_ui()
@@ -277,6 +346,8 @@ func _build_backgrounds() -> void:
 		var mode: int = opt["mode"]
 		btn.pressed.connect(func() -> void:
 			_inactivity = 0.0
+			if mode > 0 and not _require_pro():
+				return
 			if _cam_backdrop and _cam_backdrop.call("is_enabled"):
 				_cam_backdrop.call("set_enabled", false)
 			if _hg:
@@ -290,6 +361,8 @@ func _build_backgrounds() -> void:
 func _wire_actions() -> void:
 	lock_button.pressed.connect(func() -> void:
 		_inactivity = 0.0
+		if not _require_pro():
+			return
 		if _hg:
 			var cur: bool = _hg.call("is_motion_locked")
 			_hg.call("set_motion_locked", not cur)
@@ -297,6 +370,8 @@ func _wire_actions() -> void:
 	)
 	bg_button.pressed.connect(func() -> void:
 		_inactivity = 0.0
+		if not _require_pro():
+			return
 		if _cam_backdrop and _cam_backdrop.call("is_enabled"):
 			_cam_backdrop.call("set_enabled", false)
 			bg_row.visible = true
@@ -317,6 +392,8 @@ func _wire_actions() -> void:
 	)
 	camera_button.pressed.connect(func() -> void:
 		_inactivity = 0.0
+		if not _require_pro():
+			return
 		if _cam_backdrop:
 			_cam_backdrop.call("toggle")
 		_refresh_ui()
@@ -327,6 +404,15 @@ func _wire_actions() -> void:
 			_cam_backdrop.call("cycle_lens")
 		_refresh_ui()
 	)
+	buy_button.pressed.connect(func() -> void:
+		if _iap:
+			_iap.call("purchase_pro")
+	)
+	restore_button.pressed.connect(func() -> void:
+		if _iap:
+			_iap.call("restore_purchases")
+	)
+	close_paywall_button.pressed.connect(hide_paywall)
 	$Root/BottomCard/Margin/VBox/CustomRow/MinusBtn.pressed.connect(func() -> void:
 		_adjust_custom(-30.0)
 	)
@@ -366,14 +452,17 @@ func _refresh_ui() -> void:
 	if _custom_toggle_btn:
 		_style_pill(_custom_toggle_btn, custom_row.visible or not matched)
 
+	var pro := _is_pro()
 	var t_idx: int = int(_hg.get("active_theme_index"))
-	theme_name_label.text = SandThemes.get_theme(t_idx)["name"]
+	theme_name_label.text = SandThemes.get_theme(t_idx)["name"] if pro else (SandThemes.get_theme(t_idx)["name"] + "  •  Pro unlocks all")
 	for i in _theme_buttons.size():
 		_style_swatch(_theme_buttons[i], SandThemes.get_theme(i)["swatch"], i == t_idx)
+		_theme_buttons[i].modulate.a = 1.0 if (pro or i == 0) else 0.55
 
 	time_label.text = _format_time(_hg.call("remaining_seconds"))
 	var locked: bool = _hg.call("is_motion_locked")
 	lock_button.set("locked", locked)
+	lock_card.modulate.a = 1.0 if pro else 0.65
 	var lock_mat := lock_backdrop.material as ShaderMaterial
 	if lock_mat:
 		lock_mat.set_shader_parameter("border_color",
@@ -386,13 +475,17 @@ func _refresh_ui() -> void:
 	var cam_on := false
 	if _cam_backdrop:
 		cam_on = _cam_backdrop.call("is_enabled")
-		camera_button.text = "Cam On" if cam_on else "Camera"
+		camera_button.text = "Cam On" if cam_on else ("Camera" if pro else "Camera ★")
 		_style_pill(camera_button, cam_on)
 		lens_button.visible = cam_on
 		if cam_on and bg_row.visible:
 			bg_row.visible = false
 	bg_button.visible = not cam_on
+	bg_button.text = "BG" if pro else "BG ★"
 	_style_pill(bg_button, bg_row.visible or bg_mode > 0)
+
+	if _iap:
+		buy_button.text = "Unlock Pro — %s" % str(_iap.call("display_price"))
 
 
 # --- Styling Helpers ---------------------------------------------------------

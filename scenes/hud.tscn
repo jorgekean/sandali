@@ -36,6 +36,28 @@ shader_parameter/corner_radius_px = 44.0
 shader_parameter/border_width_px = 2.0
 shader_parameter/rect_size_px = Vector2(960, 480)
 
+[sub_resource type="ShaderMaterial" id="PaywallGlassMat"]
+shader = ExtResource("2_glass")
+shader_parameter/blur_radius = 8.0
+shader_parameter/tint_color = Color(0.06, 0.08, 0.11, 0.72)
+shader_parameter/border_color = Color(0.52, 0.81, 0.82, 0.55)
+shader_parameter/highlight_color = Color(0.52, 0.81, 0.82, 0.18)
+shader_parameter/corner_radius_px = 46.0
+shader_parameter/border_width_px = 2.5
+shader_parameter/rect_size_px = Vector2(880, 680)
+
+[sub_resource type="StyleBoxFlat" id="ProBuyBtnNormal"]
+bg_color = Color(0.52, 0.81, 0.82, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.85, 0.96, 0.97, 0.9)
+corner_radius_top_left = 42
+corner_radius_top_right = 42
+corner_radius_bottom_right = 42
+corner_radius_bottom_left = 42
+
 [sub_resource type="StyleBoxFlat" id="ActionBtnNormal"]
 bg_color = Color(1, 1, 1, 0.14)
 border_width_left = 2
@@ -310,3 +332,112 @@ theme_override_styles/normal = SubResource("ActionBtnNormal")
 theme_override_styles/hover = SubResource("ActionBtnNormal")
 theme_override_styles/pressed = SubResource("ActionBtnPressed")
 text = "Lens"
+
+[node name="PaywallOverlay" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.45)
+
+[node name="PaywallCard" type="PanelContainer" parent="PaywallOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -440.0
+offset_top = -350.0
+offset_right = 440.0
+offset_bottom = 350.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("EmptyBox")
+
+[node name="Backdrop" type="ColorRect" parent="PaywallOverlay/PaywallCard"]
+material = SubResource("PaywallGlassMat")
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="PaywallOverlay/PaywallCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 44
+theme_override_constants/margin_top = 42
+theme_override_constants/margin_right = 44
+theme_override_constants/margin_bottom = 38
+
+[node name="VBox" type="VBoxContainer" parent="PaywallOverlay/PaywallCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="Title" type="Label" parent="PaywallOverlay/PaywallCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.99, 0.99, 1)
+theme_override_font_sizes/font_size = 56
+text = "Sandali Pro"
+horizontal_alignment = 1
+
+[node name="Tagline" type="Label" parent="PaywallOverlay/PaywallCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.86, 0.88, 0.92)
+theme_override_font_sizes/font_size = 28
+text = "One-time unlock  •  No subscription"
+horizontal_alignment = 1
+
+[node name="Features" type="Label" parent="PaywallOverlay/PaywallCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.88)
+theme_override_font_sizes/font_size = 31
+text = "•  All 4 Sand & Glass Themes
+•  4 True-to-Life Scenic Backgrounds
+•  Live See-Through Camera & Lens Switcher
+•  Motion Lock for Steady Countdown"
+autowrap_mode = 3
+
+[node name="StatusLabel" type="Label" parent="PaywallOverlay/PaywallCard/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.72)
+theme_override_font_sizes/font_size = 26
+text = "Free version includes default Dark theme & all timer durations."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BuyButton" type="Button" parent="PaywallOverlay/PaywallCard/Margin/VBox"]
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.05, 0.11, 0.12, 1)
+theme_override_font_sizes/font_size = 38
+theme_override_styles/normal = SubResource("ProBuyBtnNormal")
+theme_override_styles/hover = SubResource("ProBuyBtnNormal")
+theme_override_styles/pressed = SubResource("ProBuyBtnNormal")
+text = "Unlock Pro — ₱79"
+
+[node name="SecondaryRow" type="HBoxContainer" parent="PaywallOverlay/PaywallCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="RestoreButton" type="Button" parent="PaywallOverlay/PaywallCard/Margin/VBox/SecondaryRow"]
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "Restore Purchase"
+
+[node name="CloseButton" type="Button" parent="PaywallOverlay/PaywallCard/Margin/VBox/SecondaryRow"]
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("ActionBtnNormal")
+theme_override_styles/hover = SubResource("ActionBtnNormal")
+theme_override_styles/pressed = SubResource("ActionBtnPressed")
+text = "Not Now"

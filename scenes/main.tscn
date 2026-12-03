@@ -12,6 +12,7 @@
 [ext_resource type="Texture2D" path="res://assets/backgrounds/bg_mountain.jpg" id="10_mtn"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/bg_beach.jpg" id="11_beach"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/bg_rain.jpg" id="12_rain"]
+[ext_resource type="Script" path="res://scripts/iap_manager.gd" id="13_iap"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.055, 0.052, 0.058, 1)
@@ -317,3 +318,6 @@ material_override = SubResource("GlassOuterMat")
 script = ExtResource("2_audio")
 
 [node name="HUD" parent="." instance=ExtResource("5_hud")]
+
+[node name="IAPManager" type="Node" parent="."]
+script = ExtResource("13_iap")
