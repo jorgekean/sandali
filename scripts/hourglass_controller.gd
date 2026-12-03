@@ -16,6 +16,7 @@ signal state_changed
 
 const HourglassGeometry := preload("res://scripts/hourglass_geometry.gd")
 const SandThemes := preload("res://scripts/sand_themes.gd")
+const StateStore := preload("res://scripts/state_store.gd")
 
 const FLOW_START_ALIGN := 0.22
 const FLOW_FULL_ALIGN := 0.88
@@ -56,6 +57,9 @@ var active_theme_index: int = 0
 var active_bg_mode: int = 0
 ## When locked, phone movement/tilt/inversion/shake are ignored so the sand drains steadily.
 var motion_locked: bool = false
+var state_path: String = StateStore.DEFAULT_PATH
+var persistence_enabled: bool = true
+var _restoring_state: bool = false
 var geo: HourglassGeometry
 
 @onready var glass_outer: MeshInstance3D = $GlassOuter
@@ -122,9 +126,67 @@ func _ready() -> void:
 			(bg.material_override as ShaderMaterial).set_shader_parameter("vessel_half_height", half_height)
 	_world_env = get_node_or_null(environment_path) as WorldEnvironment
 	_key_light = get_node_or_null(key_light_path) as DirectionalLight3D
-	apply_theme(active_theme_index)
-	set_background_mode(active_bg_mode)
-	reset_timer()
+	if DisplayServer.get_name() == "headless":
+		persistence_enabled = false
+	if persistence_enabled and restore_saved_state():
+		pass
+	else:
+		apply_theme(active_theme_index)
+		set_background_mode(active_bg_mode)
+		reset_timer()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_state_now()
+
+
+func _exit_tree() -> void:
+	save_state_now()
+
+
+func save_state_now() -> void:
+	if not persistence_enabled or _restoring_state:
+		return
+	StateStore.save_state({
+		"duration_seconds": duration_seconds,
+		"active_theme_index": active_theme_index,
+		"active_bg_mode": active_bg_mode,
+		"motion_locked": motion_locked,
+		"sand_in_top": sand_in_top,
+		"top_is_draining": top_is_draining,
+	}, state_path)
+
+
+func restore_saved_state() -> bool:
+	var data := StateStore.load_state(state_path)
+	if data.is_empty():
+		return false
+	_restoring_state = true
+	duration_seconds = clampf(float(data.get("duration_seconds", duration_seconds)), 5.0, 3600.0)
+	apply_theme(int(data.get("active_theme_index", active_theme_index)))
+	set_background_mode(int(data.get("active_bg_mode", active_bg_mode)))
+	top_is_draining = bool(data.get("top_is_draining", true))
+	var saved_sand: float = clampf(float(data.get("sand_in_top", 1.0)), 0.0, 1.0)
+	var active_rem := saved_sand if top_is_draining else (1.0 - saved_sand)
+	# If the previous timer had already finished draining, start fresh & full at the saved duration.
+	if active_rem <= EMPTY_EPSILON:
+		sand_in_top = 1.0 if top_is_draining else 0.0
+	else:
+		sand_in_top = saved_sand
+	_desktop_rest_angle = 0.0 if top_is_draining else PI
+	_desktop_angle = _desktop_rest_angle
+	_gravity_angle = _desktop_rest_angle
+	_gravity_dir = Vector2(sin(_gravity_angle), -cos(_gravity_angle))
+	set_motion_locked(bool(data.get("motion_locked", false)))
+	_dimple_amount = 0.0
+	_tumble_progress = 1.0
+	_tumble_landed = true
+	_finished = false
+	_update_sand_meshes(true)
+	_restoring_state = false
+	state_changed.emit()
+	return true
 
 
 func _process(delta: float) -> void:
@@ -182,6 +244,7 @@ func reset_timer() -> void:
 	_tumble_landed = true
 	_finished = false
 	_update_sand_meshes(true)
+	save_state_now()
 	state_changed.emit()
 
 
@@ -220,6 +283,7 @@ func set_motion_locked(locked: bool) -> void:
 		_shake_energy = 0.0
 		_desktop_rest_angle = 0.0 if top_is_draining else PI
 		_desktop_angle = _desktop_rest_angle
+	save_state_now()
 	state_changed.emit()
 
 
@@ -231,6 +295,7 @@ func set_background_mode(mode: int) -> void:
 		var mat := scenic.material_override as ShaderMaterial
 		if mat and active_bg_mode > 0:
 			mat.set_shader_parameter("bg_mode", active_bg_mode)
+	save_state_now()
 	state_changed.emit()
 
 
@@ -309,6 +374,7 @@ func apply_theme(index: int) -> void:
 			sky_mat.ground_bottom_color = theme["bg_top"]
 			sky_mat.ground_horizon_color = theme["bg_horizon"]
 
+	save_state_now()
 	state_changed.emit()
 
 

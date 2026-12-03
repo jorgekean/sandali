@@ -8,9 +8,12 @@ extends MeshInstance3D
 
 signal passthrough_changed(enabled: bool, status: String)
 
+const StateStore := preload("res://scripts/state_store.gd")
+
 var _enabled := false
 var _active_feed: CameraFeed
 var _feed_index := 0
+var _saved_lens_index := -1
 var _tex_y: CameraTexture
 var _tex_cbcr: CameraTexture
 var _bound_datatype: int = -1
@@ -29,6 +32,12 @@ func _ready() -> void:
 		CameraServer.camera_feed_added.connect(_on_feed_added)
 	if not CameraServer.camera_feed_removed.is_connected(_on_feed_removed):
 		CameraServer.camera_feed_removed.connect(_on_feed_removed)
+	# Restore camera passthrough preference only if the user previously turned it on.
+	if DisplayServer.get_name() != "headless":
+		var data := StateStore.load_state()
+		_saved_lens_index = int(data.get("camera_lens_index", -1))
+		if bool(data.get("camera_enabled", false)):
+			call_deferred("set_enabled", true)
 
 
 func _fit_quad_to_frustum() -> void:
@@ -93,7 +102,9 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	set_enabled(false)
+	# Release camera hardware cleanly without overwriting the user's saved camera_enabled preference.
+	_stop_feed()
+	CameraServer.monitoring_feeds = false
 
 
 func is_enabled() -> bool:
@@ -113,6 +124,8 @@ func cycle_lens() -> void:
 	if not _enabled or feeds.size() <= 1:
 		return
 	_feed_index = (_feed_index + 1) % feeds.size()
+	_saved_lens_index = _feed_index
+	_save_camera_pref()
 	_activate_feed(feeds[_feed_index])
 
 
@@ -121,10 +134,19 @@ func toggle() -> bool:
 	return _enabled
 
 
+func _save_camera_pref() -> void:
+	if DisplayServer.get_name() != "headless":
+		StateStore.save_state({
+			"camera_enabled": _enabled,
+			"camera_lens_index": _saved_lens_index,
+		})
+
+
 func set_enabled(enable: bool) -> void:
 	if _enabled == enable:
 		return
 	_enabled = enable
+	_save_camera_pref()
 
 	if not _enabled:
 		_stop_feed()
@@ -187,6 +209,8 @@ func _attach_best_feed() -> bool:
 			best_score = score
 			chosen_idx = i
 
+	if _saved_lens_index >= 0 and _saved_lens_index < feeds.size():
+		chosen_idx = _saved_lens_index
 	_feed_index = chosen_idx
 	_activate_feed(feeds[_feed_index])
 	return true

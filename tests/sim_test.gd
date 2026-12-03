@@ -112,6 +112,29 @@ func _initialize() -> void:
 	cam_bg.call("set_enabled", false)
 	_check(not cam_bg.call("is_enabled"), "camera passthrough toggles cleanly")
 
+	# State persistence: save duration, theme, background, lock & sand progress, then restore cleanly
+	var tmp_state := "/tmp/sandali_test_state.cfg"
+	hg.state_path = tmp_state
+	hg.persistence_enabled = true
+	hg.set_duration(300.0)
+	hg.apply_theme(2)
+	hg.set_background_mode(3)
+	hg.set_motion_locked(true)
+	hg.sand_in_top = 0.42
+	hg.save_state_now()
+	# Mutate away from saved values, then restore
+	hg.persistence_enabled = false
+	hg.set_duration(60.0)
+	hg.apply_theme(0)
+	hg.set_background_mode(0)
+	hg.set_motion_locked(false)
+	hg.sand_in_top = 1.0
+	var restored: bool = hg.restore_saved_state()
+	_check(restored and is_equal_approx(hg.duration_seconds, 300.0), "restored saved duration (300s)")
+	_check(hg.active_theme_index == 2 and hg.active_bg_mode == 3, "restored saved theme (2) & background (3)")
+	_check(hg.is_motion_locked() and absf(hg.sand_in_top - 0.42) < 0.01, "restored motion lock & sand progress")
+	DirAccess.remove_absolute(tmp_state)
+
 	# HUD toggle + 4s auto-hide
 	hud.call("set_hud_visible", true)
 	_check(hud.call("is_hud_visible"), "HUD opens on toggle")
