@@ -662,3 +662,8 @@ func _update_shader_uniforms() -> void:
 		var gmat := g.material_override as ShaderMaterial
 		if gmat:
 			gmat.set_shader_parameter("tilt_offset", tilt_vec)
+
+	# Keep fixed scenic backgrounds upright in the real world when the phone is physically inverted.
+	var scenic := get_node_or_null(^"../ScenicBackdrop") as MeshInstance3D
+	if scenic and scenic.visible and scenic.material_override is ShaderMaterial:
+		(scenic.material_override as ShaderMaterial).set_shader_parameter("flip_180", not top_is_draining)

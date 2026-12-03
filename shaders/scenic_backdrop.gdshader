@@ -3,6 +3,8 @@ render_mode unshaded, cull_disabled, depth_draw_opaque;
 
 // Background mode: 1 = Grass, 2 = Mountain, 3 = Beach, 4 = Rain/Dim
 uniform int bg_mode = 1;
+// Set true when the phone is physically held upside down so the scenic photo stays upright in the real world.
+uniform bool flip_180 = false;
 uniform sampler2D tex_grass : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tex_mountain : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D tex_beach : source_color, filter_linear_mipmap, repeat_disable;
@@ -50,7 +52,7 @@ vec3 sample_photo(vec2 uv) {
 }
 
 void fragment() {
-	vec2 uv = SCREEN_UV;
+	vec2 uv = flip_180 ? (vec2(1.0) - SCREEN_UV) : SCREEN_UV;
 
 	// Sharp outside the pinched glass waist; subtle optical softening inside the glass.
 	vec2 gpos = v_world_pos.xy * proj_to_glass;
